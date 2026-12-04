@@ -216,15 +216,27 @@
         },
 
         renderResult: function(hit) {
-            var typeClass = hit.type || 'unknown';
+            var typeClass = String(hit.type || 'unknown').replace(/[^a-z0-9_-]/gi, '');
             var typeLabel = hit.type === 'file' ? 'Document' :
                            hit.type === 'post' ? 'News' :
                            hit.type === 'page' ? 'Page' :
                            hit.type === 'faq' ? 'FAQ' :
                            hit.type === 'event' ? 'Event' : hit.type;
 
-            var title = hit.title || hit.filename || 'Untitled';
-            var content = hit.content || '';
+            var self = this;
+            var esc = function(v) { return self.escapeHtml(v == null ? '' : String(v)); };
+            // Highlighted fields: escape everything, then restore only Meilisearch's <mark> tags
+            var hl = function(v) {
+                return esc(v).replace(/&lt;mark&gt;/g, '<mark>').replace(/&lt;\/mark&gt;/g, '</mark>');
+            };
+            var safeUrl = function(u) {
+                u = String(u || '');
+                return (/^https?:\/\//i.test(u) || (u.charAt(0) === '/' && u.charAt(1) !== '/')) ? u : '#';
+            };
+
+            var title = hl(hit.title || hit.filename || 'Untitled');
+            var content = hl(hit.content || '');
+            typeLabel = esc(typeLabel);
 
             // Build link URL
             var linkUrl = '#';
@@ -233,11 +245,12 @@
             if (hit.type === 'file' && hit.path) {
                 // For files, use url_prefix (defaults to /wp-content/uploads/)
                 var prefix = hit.url_prefix || '/wp-content/uploads/';
-                linkUrl = prefix + encodeURI(hit.path);
+                linkUrl = safeUrl(prefix + encodeURI(hit.path));
                 linkTarget = ' target="_blank"';
             } else if (hit.url) {
-                linkUrl = hit.url;
+                linkUrl = safeUrl(hit.url);
             }
+            linkUrl = esc(linkUrl);
 
             var html = '<div class="parish-search-result parish-search-result-' + typeClass + '">';
 
@@ -252,7 +265,7 @@
                 }
                 // FAQ categories
                 if (hit.categories && hit.categories.length > 0) {
-                    html += '<div class="parish-search-result-meta"><span>Category: ' + hit.categories.join(', ') + '</span></div>';
+                    html += '<div class="parish-search-result-meta"><span>Category: ' + hit.categories.map(esc).join(', ') + '</span></div>';
                 }
             }
             // Event: Show date, time, location prominently
@@ -264,14 +277,14 @@
                 // Event details
                 var eventMeta = [];
                 if (hit.date) {
-                    var dateStr = hit.date;
+                    var dateStr = esc(hit.date);
                     if (hit.event_time) {
-                        dateStr += ' at ' + hit.event_time;
+                        dateStr += ' at ' + esc(hit.event_time);
                     }
                     eventMeta.push('<span class="parish-search-event-date">' + dateStr + '</span>');
                 }
                 if (hit.event_location) {
-                    eventMeta.push('<span class="parish-search-event-location">' + hit.event_location + '</span>');
+                    eventMeta.push('<span class="parish-search-event-location">' + esc(hit.event_location) + '</span>');
                 }
                 if (eventMeta.length > 0) {
                     html += '<div class="parish-search-result-event-info">' + eventMeta.join('') + '</div>';
@@ -294,13 +307,13 @@
                 // Meta info
                 var meta = [];
                 if (hit.date) {
-                    meta.push('<span>Date: ' + hit.date + '</span>');
+                    meta.push('<span>Date: ' + esc(hit.date) + '</span>');
                 }
                 if (hit.document_type) {
-                    meta.push('<span>Type: ' + hit.document_type + '</span>');
+                    meta.push('<span>Type: ' + esc(hit.document_type) + '</span>');
                 }
                 if (hit.page && hit.page > 1) {
-                    meta.push('<span>Page ' + hit.page + '</span>');
+                    meta.push('<span>Page ' + esc(parseInt(hit.page, 10)) + '</span>');
                 }
 
                 if (meta.length > 0) {
@@ -324,7 +337,7 @@
         escapeHtml: function(text) {
             var div = document.createElement('div');
             div.textContent = text;
-            return div.innerHTML;
+            return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
     };
 

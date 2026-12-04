@@ -3,7 +3,8 @@
  * Plugin Name: Search
  * Plugin URI: https://github.com/nonatech-uk/wp-search
  * Description: Search parish documents and content using Meilisearch
- * Version: 1.2.2
+ * Version: 1.2.3
+ * Update URI: https://github.com/nonatech-uk/wp-search
  * Author: NonaTech Services Ltd
  * License: GPL v2 or later
  * Text Domain: search
@@ -15,7 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('PARISH_SEARCH_VERSION', '1.2.2');
+define('PARISH_SEARCH_VERSION', '1.2.3');
 define('PARISH_SEARCH_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PARISH_SEARCH_PLUGIN_URL', plugin_dir_url(__FILE__));
 

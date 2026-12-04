@@ -189,6 +189,9 @@ class Parish_Search_API {
         }
 
         // Add type filter from UI button if specified and not in grammar
+        if (!empty($type_filter) && !in_array($type_filter, $this->valid_types, true)) {
+            $type_filter = '';
+        }
         if (!empty($type_filter) && !$has_type_in_grammar) {
             $all_filters[] = 'type = "' . $type_filter . '"';
         } elseif (!$has_type_in_grammar) {

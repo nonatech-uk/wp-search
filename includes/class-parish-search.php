@@ -107,9 +107,14 @@ class Parish_Search {
     public function ajax_search() {
         check_ajax_referer('parish_search_nonce', 'nonce');
 
-        $query = isset($_POST['query']) ? sanitize_text_field($_POST['query']) : '';
+        $query = isset($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
+        $query = mb_substr($query, 0, 200);
         $limit = isset($_POST['limit']) ? intval($_POST['limit']) : 10;
-        $type_filter = isset($_POST['type']) ? sanitize_text_field($_POST['type']) : '';
+        $limit = max(1, min(50, $limit));
+        $type_filter = isset($_POST['type']) ? sanitize_text_field(wp_unslash($_POST['type'])) : '';
+        if (!in_array($type_filter, array('file', 'post', 'page', 'faq', 'event'), true)) {
+            $type_filter = '';
+        }
 
         // Extract new filter parameters
         $doctype = isset($_POST['doctype']) ? sanitize_text_field($_POST['doctype']) : '';
@@ -133,7 +138,8 @@ class Parish_Search {
         $results = $api->search($query, $limit, $type_filter, $options);
 
         if (is_wp_error($results)) {
-            wp_send_json_error(array('message' => $results->get_error_message()));
+            error_log('Parish Search error: ' . $results->get_error_message());
+            wp_send_json_error(array('message' => 'Search is temporarily unavailable. Please try again later.'));
         }
 
         wp_send_json_success($results);
@@ -194,7 +200,7 @@ class Parish_Search {
             wp_die('Unauthorized');
         }
 
-        if (!wp_verify_nonce($_GET['_wpnonce'], 'parish_search_export_all')) {
+        if (!isset($_GET['_wpnonce']) || !wp_verify_nonce($_GET['_wpnonce'], 'parish_search_export_all')) {
             wp_die('Invalid nonce');
         }
 
@@ -255,8 +261,14 @@ class Parish_Search {
         fputcsv($output, array('ID', 'Type', 'Title', 'Filename', 'Path', 'Year', 'Date', 'Document Type', 'URL'));
 
         // Write data rows
+        // Neutralise spreadsheet formula injection (=, +, -, @, tab, CR at cell start)
+        $cell = function($v) {
+            $v = is_scalar($v) ? (string) $v : '';
+            return ($v !== '' && strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
+        };
+
         foreach ($documents as $doc) {
-            fputcsv($output, array(
+            fputcsv($output, array_map($cell, array(
                 isset($doc['id']) ? $doc['id'] : '',
                 isset($doc['type']) ? $doc['type'] : '',
                 isset($doc['title']) ? $doc['title'] : '',
@@ -266,7 +278,7 @@ class Parish_Search {
                 isset($doc['date_display']) ? $doc['date_display'] : '',
                 isset($doc['document_type']) ? $doc['document_type'] : '',
                 isset($doc['url']) ? $doc['url'] : '',
-            ));
+            )));
         }
 
         fclose($output);
